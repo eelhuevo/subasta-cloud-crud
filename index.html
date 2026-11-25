@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <title>Subasta Cloud · Subastas en línea</title>
+  <meta name="description" content="Sistema de subasta electrónica conectado a PostgreSQL en Supabase: administración de lotes y pujas en tiempo real.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230b1220'/%3E%3Ctext x='50' y='72' font-size='62' text-anchor='middle'%3E%E2%9A%92%3C/text%3E%3C/svg%3E">
+
+  <!-- Bootstrap 5 + Bootstrap Icons (CDN: sin instalación) -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="styles.css" rel="stylesheet">
+</head>
+<body>
+
+  <!-- ===================================================================== -->
+  <!-- LOGIN                                                                   -->
+  <!-- ===================================================================== -->
+  <div id="loginView" class="login-screen">
+
+    <div class="login-brand">
+      <div class="brand-icon"><i class="bi bi-gavel" aria-hidden="true"></i></div>
+      <h1 class="login-name" id="loginAppName">Subasta Cloud</h1>
+      <p class="login-sub">Participa, puja y gestiona subastas en un solo lugar</p>
+      <p class="login-platform">
+        <i class="bi bi-cloud-arrow-up me-1" aria-hidden="true"></i>Datos y pujas alojados en Supabase · PostgreSQL
+      </p>
+    </div>
+
+    <div class="login-panel">
+      <div class="login-inner">
+
+        <div id="configError" class="alert alert-warning small d-none" role="alert">
+          <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>
+          <strong>Falta configurar la conexión.</strong><br>
+          Abre <code>config.js</code> y pega la URL y la clave anónima de tu proyecto Supabase.
+        </div>
+
+        <div id="loginError" class="alert alert-danger small d-none" role="alert"></div>
+
+        <form id="loginForm" autocomplete="on">
+          <div class="field">
+            <label for="loginEmail">Correo electrónico</label>
+            <div class="input-shell">
+              <span class="input-glyph"><i class="bi bi-envelope" aria-hidden="true"></i></span>
+              <input type="email" class="form-control" id="loginEmail" placeholder="cliente@subasta.demo" required>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="loginPassword">Contraseña</label>
+            <div class="input-shell">
+              <span class="input-glyph"><i class="bi bi-lock" aria-hidden="true"></i></span>
+              <input type="password" class="form-control" id="loginPassword" placeholder="••••••••" required minlength="6">
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-gold w-100 fw-semibold py-2" id="loginBtn">
+            <i class="bi bi-box-arrow-in-right me-2" aria-hidden="true"></i>Ingresar
+          </button>
+        </form>
+
+        <div id="demoCredentials" class="demo-block">
+          <p class="group-label">Accesos rápidos de demostración</p>
+          <div class="demo-row">
+            <button type="button" class="btn btn-outline-secondary btn-sm demo-fill"
+                    data-email="cliente@subasta.demo" data-password="Cliente12345!">
+              <i class="bi bi-person me-1" aria-hidden="true"></i>Cliente
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm demo-fill"
+                    data-email="admin@subasta.demo" data-password="Admin12345!">
+              <i class="bi bi-shield-check me-1" aria-hidden="true"></i>Administrador
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ===================================================================== -->
+  <!-- APLICACIÓN                                                              -->
+  <!-- ===================================================================== -->
+  <div id="appView" class="d-none">
+
+    <nav class="navbar navbar-expand-lg navbar-dark app-navbar">
+      <div class="container-fluid">
+        <span class="navbar-brand fw-bold">
+          <i class="bi bi-gavel me-2"></i><span id="appNameNav">Subasta Cloud</span>
+        </span>
+
+        <div class="d-flex align-items-center gap-3">
+          <div class="btn-group btn-group-sm admin-only d-none" id="viewSwitch" role="group" aria-label="Cambiar vista">
+            <button type="button" class="btn btn-outline-light active" id="viewAdminBtn">
+              <i class="bi bi-sliders me-1"></i>Panel
+            </button>
+            <button type="button" class="btn btn-outline-light" id="viewClienteBtn">
+              <i class="bi bi-hammer me-1"></i>Vista cliente
+            </button>
+          </div>
+
+          <span id="connectionBadge" class="badge rounded-pill badge-connect">
+            <span class="status-dot"></span><span id="connectionText">Verificando conexión…</span>
+          </span>
+
+          <div class="dropdown">
+            <button class="btn btn-sm btn-outline-light dropdown-toggle" type="button"
+                    data-bs-toggle="dropdown" aria-expanded="false">
+              <i class="bi bi-person-circle me-1"></i><span id="userName">Usuario</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end small">
+              <li><span class="dropdown-item-text text-muted" id="userEmail">—</span></li>
+              <li><hr class="dropdown-divider"></li>
+              <li>
+                <button class="dropdown-item" id="logoutBtn" type="button">
+                  <i class="bi bi-box-arrow-right me-2"></i>Cerrar sesión
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </nav>
+
+    <main class="container-fluid py-4 app-main">
+
+      <!-- Encabezado dinámico según el rol -->
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+          <h1 class="h3 fw-bold mb-1" id="pageTitle">Subastas activas</h1>
+          <p class="text-muted small mb-0" id="pageSubtitle">
+            Explora los lotes disponibles y realiza tu oferta. Cada puja se guarda en la base de datos.
+          </p>
+        </div>
+        <span id="userRoleBadge" class="badge role-badge">Cliente</span>
+      </div>
+
+
+      <!-- ========================= PANEL ADMINISTRADOR ====================== -->
+      <div id="adminDashboard">
+
+        <div class="row g-3 mb-4">
+          <div class="col-6 col-lg-3">
+            <div class="card stat-card h-100">
+              <div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon bg-primary-subtle text-primary"><i class="bi bi-box-seam"></i></div>
+                <div><div class="stat-number" id="statTotal">0</div><div class="stat-label">Lotes visibles</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-lg-3">
+            <div class="card stat-card h-100">
+              <div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon bg-success-subtle text-success"><i class="bi bi-broadcast"></i></div>
+                <div><div class="stat-number" id="statActivos">0</div><div class="stat-label">Subastas activas</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-lg-3">
+            <div class="card stat-card h-100">
+              <div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon bg-warning-subtle text-warning"><i class="bi bi-hammer"></i></div>
+                <div><div class="stat-number" id="statPujas">0</div><div class="stat-label">Pujas registradas</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-lg-3">
+            <div class="card stat-card h-100">
+              <div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon bg-danger-subtle text-danger"><i class="bi bi-archive"></i></div>
+                <div><div class="stat-number" id="statEliminados">0</div><div class="stat-label">Borrado lógico</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card toolbar-card mb-3">
+          <div class="card-body p-3">
+            <div class="row g-2 align-items-center">
+              <div class="col-12 col-md-4">
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text"><i class="bi bi-search"></i></span>
+                  <input type="search" id="searchInput" class="form-control" placeholder="Buscar por título…">
+                </div>
+              </div>
+              <div class="col-6 col-md-2">
+                <select id="filterCategoria" class="form-select form-select-sm">
+                  <option value="">Todas las categorías</option>
+                </select>
+              </div>
+              <div class="col-6 col-md-2">
+                <select id="filterEstado" class="form-select form-select-sm">
+                  <option value="">Todos los estados</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-2">
+                <div class="form-check form-switch small ps-3">
+                  <input class="form-check-input" type="checkbox" id="toggleEliminados">
+                  <label class="form-check-label" for="toggleEliminados">Ver eliminados</label>
+                </div>
+              </div>
+              <div class="col-12 col-md-2 d-flex gap-2 justify-content-md-end">
+                <button class="btn btn-sm btn-outline-secondary" id="btnRefresh" type="button" title="Recargar desde la nube">
+                  <i class="bi bi-arrow-clockwise"></i>
+                </button>
+                <button class="btn btn-sm btn-gold fw-semibold" id="btnNuevo" type="button">
+                  <i class="bi bi-plus-lg me-1"></i>Nuevo lote
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card shadow-sm">
+          <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+            <span class="fw-semibold small text-uppercase text-muted">Catálogo de lotes</span>
+            <span class="text-muted small" id="resultCount">0 registros</span>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th style="min-width:260px;">Lote</th>
+                  <th>Categoría</th>
+                  <th>Estado</th>
+                  <th class="text-end">Precio actual</th>
+                  <th class="text-center">Pujas</th>
+                  <th>Cierre</th>
+                  <th class="text-end">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="lotesTableBody"></tbody>
+            </table>
+          </div>
+          <div id="emptyState" class="text-center py-5 d-none">
+            <i class="bi bi-inbox fs-1 text-muted d-block mb-2"></i>
+            <p class="text-muted mb-0">No hay lotes que coincidan con los filtros.</p>
+          </div>
+        </div>
+      </div>
+
+
+      <!-- ========================== VISTA CLIENTE ========================== -->
+      <div id="clienteDashboard" class="d-none">
+
+        <div class="client-hero mb-4">
+          <div>
+            <span class="hero-kicker"><i class="bi bi-lightning-charge-fill me-1"></i>EN VIVO</span>
+            <h2 class="hero-title">Encuentra tu próxima pieza y puja ahora</h2>
+            <p class="hero-sub">Precios actualizados al instante. Tu oferta queda registrada en la nube.</p>
+          </div>
+          <div class="hero-icon"><i class="bi bi-gavel"></i></div>
+        </div>
+
+        <div id="pujasSinMigrar" class="alert alert-warning small d-none" role="alert">
+          <i class="bi bi-exclamation-triangle-fill me-1"></i>
+          <strong>Las pujas todavía no están habilitadas.</strong>
+          Ejecuta <code>supabase/migration-pujas.sql</code> en el SQL Editor de Supabase y recarga la página.
+        </div>
+
+        <div class="row g-3 mb-4">
+          <div class="col-6 col-lg-3">
+            <div class="card stat-card h-100">
+              <div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon bg-success-subtle text-success"><i class="bi bi-broadcast"></i></div>
+                <div><div class="stat-number" id="cliActivas">0</div><div class="stat-label">Subastas en curso</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-lg-3">
+            <div class="card stat-card h-100">
+              <div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon bg-primary-subtle text-primary"><i class="bi bi-hammer"></i></div>
+                <div><div class="stat-number" id="cliMisPujas">0</div><div class="stat-label">Mis pujas</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-lg-3">
+            <div class="card stat-card h-100">
+              <div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon bg-warning-subtle text-warning"><i class="bi bi-trophy"></i></div>
+                <div><div class="stat-number" id="cliLiderando">0</div><div class="stat-label">Lotes que lidero</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-lg-3">
+            <div class="card stat-card h-100">
+              <div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon bg-danger-subtle text-danger"><i class="bi bi-clock"></i></div>
+                <div><div class="stat-number" id="cliCierranPronto">0</div><div class="stat-label">Cierran en 24 h</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card toolbar-card mb-4">
+          <div class="card-body p-3">
+            <div class="row g-2 align-items-center">
+              <div class="col-12 col-md-4">
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text"><i class="bi bi-search"></i></span>
+                  <input type="search" id="clienteSearch" class="form-control" placeholder="Buscar un lote…">
+                </div>
+              </div>
+              <div class="col-6 col-md-3">
+                <select id="clienteCategoria" class="form-select form-select-sm">
+                  <option value="">Todas las categorías</option>
+                </select>
+              </div>
+              <div class="col-6 col-md-3">
+                <select id="clienteEstado" class="form-select form-select-sm">
+                  <option value="">Todos los estados</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-2 d-flex justify-content-end">
+                <button class="btn btn-sm btn-outline-secondary" id="btnRefreshCliente" type="button">
+                  <i class="bi bi-arrow-clockwise me-1"></i>Actualizar
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="clienteGrid" class="row g-3"></div>
+
+        <div id="clienteEmpty" class="text-center py-5 d-none">
+          <i class="bi bi-inbox fs-1 text-muted d-block mb-2"></i>
+          <p class="text-muted mb-0">No hay lotes disponibles con esos filtros.</p>
+        </div>
+      </div>
+
+      <p class="text-center text-muted small mt-4 mb-0">
+        <i class="bi bi-shield-lock me-1"></i>
+        Roles y pujas protegidos por políticas RLS y por la función segura <code>realizar_puja()</code> en PostgreSQL.
+      </p>
+    </main>
+  </div>
+
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: CREAR / EDITAR LOTE (con Guardar y Cancelar siempre visibles)    -->
+  <!-- ===================================================================== -->
+  <div class="modal fade" id="loteModal" tabindex="-1" aria-labelledby="loteModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content editor-modal">
+        <div class="modal-header">
+          <div>
+            <h5 class="modal-title fw-bold" id="loteModalTitle">Nuevo lote</h5>
+            <small class="text-muted" id="loteModalSubtitle">Completa los datos y guarda para publicar.</small>
+          </div>
+          <button type="button" class="btn-close" id="loteCloseX" aria-label="Cerrar"></button>
+        </div>
+
+        <form id="loteForm" novalidate>
+          <div class="modal-body">
+            <input type="hidden" id="loteId">
+
+            <div id="formDirtyBadge" class="alert alert-warning py-2 px-3 small d-none mb-3">
+              <i class="bi bi-exclamation-circle me-1"></i>Tienes cambios sin guardar.
+            </div>
+
+            <div class="row g-3">
+              <div class="col-12">
+                <label for="loteTitulo" class="form-label small fw-semibold">Título *</label>
+                <input type="text" class="form-control form-control-sm" id="loteTitulo" minlength="3" maxlength="120" required>
+                <div class="invalid-feedback">Indica un título de 3 a 120 caracteres.</div>
+              </div>
+
+              <div class="col-12">
+                <label for="loteDescripcion" class="form-label small fw-semibold">Descripción</label>
+                <textarea class="form-control form-control-sm" id="loteDescripcion" rows="3"></textarea>
+              </div>
+
+              <div class="col-md-6">
+                <label for="loteCategoria" class="form-label small fw-semibold">Categoría *</label>
+                <select class="form-select form-select-sm" id="loteCategoria" required></select>
+                <div class="invalid-feedback">Selecciona una categoría.</div>
+              </div>
+
+              <div class="col-md-6">
+                <label for="loteEstado" class="form-label small fw-semibold">Estado de la subasta *</label>
+                <select class="form-select form-select-sm" id="loteEstado" required></select>
+                <div class="invalid-feedback">Selecciona un estado.</div>
+              </div>
+
+              <div class="col-md-4">
+                <label for="lotePrecioInicial" class="form-label small fw-semibold">Precio inicial *</label>
+                <input type="number" class="form-control form-control-sm" id="lotePrecioInicial" min="0" step="0.01" required>
+              </div>
+
+              <div class="col-md-4">
+                <label for="lotePrecioActual" class="form-label small fw-semibold">Precio actual *</label>
+                <input type="number" class="form-control form-control-sm" id="lotePrecioActual" min="0" step="0.01" required>
+                <div class="form-text">Se ajusta solo si es menor al inicial.</div>
+              </div>
+
+              <div class="col-md-4">
+                <label for="loteFechaCierre" class="form-label small fw-semibold">Fecha de cierre *</label>
+                <input type="datetime-local" class="form-control form-control-sm" id="loteFechaCierre" required>
+              </div>
+
+              <div class="col-12">
+                <label for="loteImagen" class="form-label small fw-semibold">URL de la imagen</label>
+                <input type="url" class="form-control form-control-sm" id="loteImagen" placeholder="https://ejemplo.com/imagen.jpg">
+                <div class="form-text">Opcional. Debe comenzar con http:// o https://.</div>
+              </div>
+
+              <div class="col-12" id="previewWrapper">
+                <img id="imgPreview" src="" alt="Vista previa" class="img-preview d-none">
+              </div>
+
+              <div class="col-12">
+                <div class="border-top pt-3 mt-1">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="small fw-bold mb-0">
+                      <i class="bi bi-sliders2 me-1"></i>Atributos según el tipo de producto
+                    </h6>
+                    <span class="badge bg-light text-muted" id="catAttrsLabel">—</span>
+                  </div>
+                  <div id="camposDinamicos"></div>
+                  <div class="form-text">
+                    Estos campos cambian con la categoría y se guardan en la columna JSONB
+                    <code>atributos</code> de la base de datos.
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer editor-footer">
+            <button type="button" class="btn btn-outline-secondary px-4" id="loteCancelBtn">
+              <i class="bi bi-x-lg me-1"></i>Cancelar
+            </button>
+            <button type="submit" class="btn btn-gold px-4 fw-semibold" id="loteGuardarBtn">
+              <i class="bi bi-check-lg me-1"></i><span id="loteGuardarTexto">Crear lote</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: DETALLE                                                         -->
+  <!-- ===================================================================== -->
+  <div class="modal fade" id="detalleModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold">Detalle del lote</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body" id="detalleContenido"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-outline-secondary me-auto" id="detallePujasBtn">
+            <i class="bi bi-clock-history me-1"></i>Ver pujas
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-primary d-none" id="detalleEditarBtn">
+            <i class="bi bi-pencil me-1"></i>Editar
+          </button>
+          <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: CONFIRMACIÓN (borrado lógico / físico)                           -->
+  <!-- ===================================================================== -->
+  <div class="modal fade" id="confirmModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="confirmTitle">Confirmar acción</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body"><p class="mb-0" id="confirmMessage"></p></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="button" class="btn btn-sm btn-danger fw-semibold" id="confirmBtn">Confirmar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: DESCARTAR CAMBIOS DEL EDITOR                                    -->
+  <!-- ===================================================================== -->
+  <div class="modal fade" id="descartarModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold h6 mb-0">¿Descartar los cambios?</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body small text-muted">
+          Las modificaciones que no hayas guardado se perderán.
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Seguir editando</button>
+          <button type="button" class="btn btn-sm btn-outline-danger fw-semibold" id="descartarConfirmBtn">
+            <i class="bi bi-trash3 me-1"></i>Descartar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: REALIZAR PUJA                                                   -->
+  <!-- ===================================================================== -->
+  <div class="modal fade" id="pujaModal" tabindex="-1" aria-labelledby="pujaModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content bid-modal">
+        <div class="modal-header">
+          <div>
+            <h5 class="modal-title fw-bold" id="pujaModalTitle">
+              <i class="bi bi-gavel me-2"></i>Realizar puja
+            </h5>
+            <small class="text-muted" id="pujaModalSubtitle">Tu oferta se registrará en la base de datos.</small>
+          </div>
+          <button type="button" class="btn-close" id="pujaCloseX" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="pujaLoteId">
+
+          <div class="bid-lot-summary mb-3">
+            <img id="pujaImagen" src="" alt="Imagen del lote">
+            <div class="overflow-hidden">
+              <div class="fw-bold text-truncate" id="pujaTitulo">—</div>
+              <div class="small text-muted" id="pujaCategoria">—</div>
+              <div class="small" id="pujaCierre">—</div>
+            </div>
+          </div>
+
+          <div class="bid-price-box mb-3">
+            <div>
+              <small class="text-muted">Puja actual</small>
+              <div class="bid-price-actual" id="pujaActual">—</div>
+            </div>
+            <div class="text-end">
+              <small class="text-muted">Puja mínima</small>
+              <div class="bid-price-min" id="pujaMinima">—</div>
+            </div>
+          </div>
+
+          <div class="small fw-semibold mb-2">Elige un monto sugerido</div>
+          <div class="quick-bids mb-3" id="pujaRapidas"></div>
+
+          <label for="pujaMonto" class="form-label small fw-semibold">Tu oferta</label>
+          <div class="input-group">
+            <span class="input-group-text">$</span>
+            <input type="number" class="form-control" id="pujaMonto" step="0.01" min="0" inputmode="decimal">
+          </div>
+          <div id="pujaError" class="alert alert-danger small mt-3 d-none"></div>
+          <p class="text-muted small mt-3 mb-0">
+            <i class="bi bi-shield-check me-1"></i>
+            La puja se valida en PostgreSQL: monto mínimo, subasta activa y fecha de cierre.
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary px-4" id="pujaCancelBtn">Cancelar</button>
+          <button type="button" class="btn btn-gold px-4 fw-semibold" id="pujaConfirmBtn">
+            <i class="bi bi-check-lg me-1"></i>Confirmar puja
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: HISTORIAL DE PUJAS                                              -->
+  <!-- ===================================================================== -->
+  <div class="modal fade" id="historialModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div>
+            <h5 class="modal-title fw-bold"><i class="bi bi-clock-history me-2"></i>Historial de pujas</h5>
+            <small class="text-muted text-truncate d-block" id="historialTitulo">—</small>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body" id="historialContenido"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Notificaciones -->
+  <div id="toastContainer" class="toast-container position-fixed top-0 end-0 p-3"></div>
+
+
+  <!-- Librerías por CDN (UMD: funcionan incluso abriendo el archivo con file://) -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
